@@ -26,6 +26,8 @@ const Coordinacion = (() => {
   };
   const etiqueta = s => `<span class="est ${s}">${ESTADOS[s]}</span>`;
   const valido = v => v.anulado !== 'SI';
+  // El servidor también envía el resto de los turnos que cruzan el período.
+  const delPeriodo = (filas, { desde, hasta }, campo = 'fecha') => filas.filter(f => { const d = f[campo] || f.fecha; return d >= desde && d <= hasta; });
 
   // ── Sesión ──
   async function entrar(ev) {
@@ -58,7 +60,7 @@ const Coordinacion = (() => {
       if (sesion?.token !== token) return;
       mostrarError('#eDatos', '');
       hoy = r;
-      gente = r.conductores.map(c => ({ ...c, ...resumirJornada(r.registros.filter(x => x.conductorId === c.id), r.hora), v: r.viajes.filter(v => v.conductorId === c.id && valido(v)) }));
+      gente = r.conductores.map(c => ({ ...c, ...resumirJornada(r.registros.filter(x => x.conductorId === c.id && x.actual !== false), r), v: r.viajes.filter(v => v.conductorId === c.id && valido(v) && v.actual !== false) }));
       $('#nEmpresa').textContent = r.empresa;
       pintarHoy(); pintarEquipo(); pintarResumen(); llenarConductores();
       for (const cual of ['viajes', 'historial']) if (rango[cual].p === 'hoy') { rango[cual].d = r; rango[cual].n++; pintar[cual](); }
@@ -92,11 +94,12 @@ const Coordinacion = (() => {
     $('#filtros').innerHTML = ['', 'ruta', 'parada', 'fin', 'sin'].map(s => `<button data-f="${s}" aria-pressed="${s === filtro}"><b>${todos.filter(g => !s || g.s === s).length}</b>${s ? ESTADOS[s] : 'Conductores'}</button>`).join('');
 
     // El eje cubre de 5 a 19 h y se amplía si alguien trabaja antes o después.
-    const horas = todos.flatMap(g => g.e.map(e => minutos(e.hora))).concat(minutos(hoy.hora));
+    // Un turno que empezó ayer queda en horas negativas: -2 son las 22 h de ayer.
+    const cero = minutoDe({ fecha: hoy.fecha, hora: '00:00' }), horas = todos.flatMap(g => g.e).concat(hoy).map(e => minutoDe(e) - cero);
     const D = Math.min(5, Math.floor(Math.min(...horas) / 60)), A = Math.max(19, Math.min(24, Math.ceil((Math.max(...horas) + 20) / 60)));
-    const pct = h => (minutos(h) - D * 60) / ((A - D) * 60) * 100, ya = pct(hoy.hora);
+    const pct = e => (minutoDe(e) - cero - D * 60) / ((A - D) * 60) * 100, ya = pct(hoy), salto = A - D > 18 ? 2 : 1;
     let eje = '';
-    for (let h = D; h <= A; h++) { const x = (h - D) / (A - D) * 100; if (Math.abs(x - ya) > 5.5) eje += `<span class="num ${h % 4 !== 2 ? 'par' : ''}" style="left:${x}%">${h}</span>`; }
+    for (let h = D; h <= A; h++) { const x = (h - D) / (A - D) * 100; if (h % salto === 0 && Math.abs(x - ya) > 5.5) eje += `<span class="num ${(h + 48) % 4 !== 2 ? 'par' : ''}" style="left:${x}%">${(h + 48) % 24}</span>`; }
 
     $('#tablero').innerHTML = `<div class="eje"><span></span><div>${eje}<span class="ya num" style="left:${ya}%">${esc(hoy.hora)}</span></div></div>` +
       lista.map(g => `<button class="tramo" data-g="${esc(g.id)}" aria-pressed="${g.id === elegido}"><span class="quien"><strong>${esc(g.nombre)}</strong><span class="fila" style="gap:8px"><span class="placa">${esc(g.placa)}</span>${g.e.length ? '' : '<span class="sub">Sin registros</span>'}</span></span><span class="via" style="display:block;--ya:${ya}%">${via(g, pct, ya)}</span></button>`).join('') +
@@ -107,7 +110,7 @@ const Coordinacion = (() => {
 
     const avisos = [
       ...todos.filter(g => g.s === 'sin').map(g => ['No ha iniciado jornada', `${g.nombre}, ${g.placa}`]),
-      ...todos.flatMap(g => g.e.filter(e => e.lat === '').map(e => ['Registro sin ubicación', `${g.nombre}, ${e.lugar} a las ${e.hora}`])),
+      ...todos.flatMap(g => g.e.filter(e => e.lat === '').map(e => ['Registro sin ubicación', `${g.nombre}, ${e.lugar}, ${cuando(e, hoy.fecha)}`])),
       ...todos.filter(g => g.s !== 'fin' && g.m >= HORAS_ALERTA * 60).map(g => [`Más de ${HORAS_ALERTA} horas en jornada`, `${g.nombre}, ${duracion(g.m)}`]),
     ];
     $('#aviso').hidden = !avisos.length;
@@ -116,10 +119,10 @@ const Coordinacion = (() => {
   function via(g, pct, ya) {
     if (!g.e.length) return '<i class="nada" style="left:0;width:100%"></i>';
     const u = g.e.at(-1), fin = g.s === 'fin';
-    let o = g.e.map((e, i) => { const h = g.e[i + 1]?.hora ?? (fin ? null : hoy.hora); return h ? `<i class="${e.t === 'L' ? 'quieto' : ''}" style="left:${pct(e.hora)}%;width:${Math.max(0, pct(h) - pct(e.hora))}%"></i>` : ''; }).join('');
-    o += g.e.map(e => `<em class="${e.t}" style="left:${pct(e.hora)}%"></em>`).join('');
+    let o = g.e.map((e, i) => { const h = g.e[i + 1] ?? (fin ? null : hoy); return h && e.t !== 'F' && (h === hoy || h.turno === e.turno) ? `<i class="${e.t === 'L' ? 'quieto' : ''}" style="left:${pct(e)}%;width:${Math.max(0, pct(h) - pct(e))}%"></i>` : ''; }).join('');
+    o += g.e.map(e => `<em class="${e.t}" style="left:${pct(e)}%"></em>`).join('');
     if (!fin) o += `<svg aria-hidden="true" style="left:${ya}%${g.s === 'parada' ? ';--p:#3B82F6' : ''}"><use href="#pin"/></svg>`;
-    const final = fin ? pct(u.hora) : ya, inicio = pct(g.e[0].hora);
+    const final = fin ? pct(u) : ya, inicio = pct(g.e[0]);
     const texto = fin ? `Fin ${u.hora}` : u.t === 'L' ? u.lugar : u.t === 'S' ? `Salió de ${u.lugar}` : u.lugar;
     const corto = texto.length > 34 ? texto.slice(0, 33) + '…' : texto;
     // En tramos cortos la etiqueta va a la derecha, para no tapar la hora de inicio.
@@ -132,33 +135,33 @@ const Coordinacion = (() => {
     const puntos = g.e.filter(e => e.lat !== '').map(e => `${+e.lat},${+e.lng}`);
     $('#ficha').innerHTML = `<div class="fila" style="justify-content:space-between"><h2>${esc(g.nombre)}</h2><span class="placa">${esc(g.placa)}</span></div><div style="margin-top:6px">${etiqueta(g.s)}</div>
       <dl class="datos"><div><dt>Jornada</dt><dd>${g.e.length ? duracion(g.m) : 'Sin iniciar'}</dd></div><div><dt>Paradas</dt><dd>${g.e.filter(e => e.t === 'L').length}</dd></div><div><dt>Viajes</dt><dd>${g.v.length}</dd></div></dl>
-      ${g.e.length ? `<ol class="pasos">${pasos(g.e)}</ol>` : '<p class="sub">Todavía no hay registros de hoy.</p>'}
+      ${g.e.length ? `<ol class="pasos">${pasos(g.e, hoy.fecha)}</ol>` : '<p class="sub">Todavía no hay registros de hoy.</p>'}
       ${puntos.length ? `<a class="btn lleno" style="color:inherit;text-decoration:none" target="_blank" rel="noopener noreferrer" href="https://www.google.com/maps/${puntos.length > 1 ? 'dir/' + puntos.slice(-10).join('/') : 'search/?api=1&query=' + puntos[0]}">${icono('pin')}Ver recorrido en el mapa</a>` : ''}`;
   }
 
   // ── Viajes e historial ──
   function viajesFiltrados() {
     const q = $('#buscaViaje').value.trim().toLowerCase(), junto = q.replace(/\s/g, '');
-    return (rango.viajes.d?.viajes || []).filter(v => (!estadoViaje || (valido(v) && v.estado === estadoViaje)) &&
+    return delPeriodo(rango.viajes.d?.viajes || [], limites(rango.viajes.p)).filter(v => (!estadoViaje || (valido(v) && v.estado === estadoViaje)) &&
       ([v.conductor, v.cliente, v.factura, v.placa].join(' ').toLowerCase().includes(q) || v.contenedor.toLowerCase().includes(junto)))
       .sort((a, b) => (b.fecha + b.hora).localeCompare(a.fecha + a.hora));
   }
   function registrosFiltrados() {
     const t = $('#hTipo').value, q = $('#hQuien').value;
-    return (rango.historial.d?.registros || []).filter(r => (!t || r.tipo === t) && (!q || r.conductorId === q))
+    return delPeriodo(rango.historial.d?.registros || [], limites(rango.historial.p)).filter(r => (!t || r.tipo === t) && (!q || r.conductorId === q))
       .sort((a, b) => (b.fecha + b.hora).localeCompare(a.fecha + a.hora));
   }
   const pintar = {
     viajes() {
       const d = rango.viajes.d;
       if (!d) { $('#cifras').textContent = ''; $('#tViajes').innerHTML = '<tr><td>Cargando viajes</td></tr>'; return; }
-      const buenos = d.viajes.filter(valido), suma = a => a.reduce((s, v) => s + Number(v.valor), 0);
+      const todos = delPeriodo(d.viajes, limites(rango.viajes.p)), buenos = todos.filter(valido), suma = a => a.reduce((s, v) => s + Number(v.valor), 0);
       $('#cifras').innerHTML = [['Total del período', pesos(suma(buenos))], ['Por facturar', pesos(suma(buenos.filter(v => v.estado !== 'Facturado')))], ['Viajes válidos', buenos.length]].map(([a, b]) => `<div><span>${a}</span><b class="num">${b}</b></div>`).join('');
       $('#tViajes').innerHTML = viajesFiltrados().map(v => {
         const x = valido(v) ? '' : 'anulado';
         const estado = x ? '<span class="est sin">Anulado</span>' : v.estado === 'Facturado' ? `<span class="est">Factura ${esc(v.factura)}</span>` : '<span class="est pend">Por facturar</span>';
         return `<tr><td><b class="num ${x}">${esc(contenedorBonito(v.contenedor))}</b></td><td class="num">${fechaCorta(v.fecha, hoy.fecha)} ${esc(v.hora)}</td><td>${esc(v.conductor)}</td><td>${esc(v.cliente)}</td><td class="d num ${x}">${pesos(v.valor)}</td><td>${estado}</td><td class="d">${!x && v.estado !== 'Facturado' ? `<button class="btn chico" data-factura="${esc(v.id)}">Marcar facturado</button>` : ''}</td></tr>`;
-      }).join('') || `<tr><td>${d.viajes.length ? 'No hay viajes con ese filtro.' : 'No hay viajes en este período.'}</td></tr>`;
+      }).join('') || `<tr><td>${todos.length ? 'No hay viajes con ese filtro.' : 'No hay viajes en este período.'}</td></tr>`;
     },
     historial() {
       if (!rango.historial.d) { $('#hCuenta').textContent = 'Cargando registros'; $('#tHist').textContent = ''; return; }
@@ -197,9 +200,8 @@ const Coordinacion = (() => {
 
   // ── Informes ──
   function pintarResumen() {
-    const v = hoy.viajes.filter(valido);
     $('#wa').textContent = `*${hoy.empresa}*, ${fechaLarga(hoy.fecha).toLowerCase()}\nCorte: ${hoy.hora}\n\n` +
-      visibles().map(g => `*${g.nombre}* (${g.placa})\n${ESTADOS[g.s]}${g.e.length ? `, inicio ${g.e[0].hora}, ${duracion(g.m)}` : ''}${g.v.length ? `, ${g.v.length} ${g.v.length === 1 ? 'viaje' : 'viajes'}` : ''}`).join('\n\n') + `\n\nTotal de viajes: ${v.length}`;
+      visibles().map(g => `*${g.nombre}* (${g.placa})\n${ESTADOS[g.s]}${g.e.length ? `, inicio ${cuando(g.e[0], hoy.fecha)}, ${duracion(g.m)}` : ''}${g.v.length ? `, ${g.v.length} ${g.v.length === 1 ? 'viaje' : 'viajes'}` : ''}`).join('\n\n') + `\n\nTotal de viajes: ${gente.reduce((n, g) => n + g.v.length, 0)}`;
   }
   const cargarExcel = () => window.XLSX ? Promise.resolve() : new Promise((bien, mal) => {
     const s = document.createElement('script');
@@ -216,10 +218,10 @@ const Coordinacion = (() => {
     ...v.map(x => [x.fecha, x.hora, x.conductor, x.placa, x.contenedor, x.cliente, Number(x.valor), valido(x) ? x.estado : 'Anulado', x.factura])];
   function hojaJornadas(registros) {
     const grupos = new Map();
-    registros.forEach(r => { const k = r.fecha + r.conductorId; grupos.set(k, [...(grupos.get(k) || []), r]); });
-    return [['Fecha', 'Conductor', 'Placa', 'Inicio', 'Fin', 'Paradas', 'Horas'], ...[...grupos.values()].map(g => {
-      const { e } = resumirJornada(g, '00:00'), i = e.find(x => x.t === 'I'), f = e.findLast(x => x.t === 'F');
-      return [e[0].fecha, e[0].conductor, e[0].placa, i?.hora || '', f?.hora || '', e.filter(x => x.t === 'L').length, i && f && f.hora >= i.hora ? Math.round((minutos(f.hora) - minutos(i.hora)) / 6) / 10 : ''];
+    registros.forEach(r => { const k = r.turno || r.fecha + r.conductorId; grupos.set(k, [...(grupos.get(k) || []), r]); });
+    return [['Fecha', 'Conductor', 'Placa', 'Inicio', 'Fin', 'Fecha fin', 'Paradas', 'Horas'], ...[...grupos.values()].map(g => {
+      const { e } = resumirJornada(g, g[0]), i = e.find(x => x.t === 'I'), f = e.findLast(x => x.t === 'F');
+      return [e[0].fecha, e[0].conductor, e[0].placa, i?.hora || '', f?.hora || '', f?.fecha || '', e.filter(x => x.t === 'L').length, i && f && minutoDe(f) >= minutoDe(i) ? Math.round((minutoDe(f) - minutoDe(i)) / 6) / 10 : ''];
     }).sort((a, b) => (a[0] + a[1]).localeCompare(b[0] + b[1]))];
   }
   async function excel(cual) {
@@ -229,7 +231,8 @@ const Coordinacion = (() => {
       r = limites($('#perInf [aria-pressed=true]').dataset.s);
       const d = await pedir('datos', r), orden = (a, b) => (a.fecha + a.hora).localeCompare(b.fecha + b.hora);
       d.registros.sort(orden); d.viajes.sort(orden);
-      if ($('#xJ').checked) hojas.Jornadas = hojaJornadas(d.registros);
+      if ($('#xJ').checked) hojas.Jornadas = hojaJornadas(delPeriodo(d.registros, r, 'dia'));
+      d.registros = delPeriodo(d.registros, r); d.viajes = delPeriodo(d.viajes, r);
       if ($('#xJ').checked || $('#xU').checked) hojas.Registros = hojaRegistros(d.registros, $('#xU').checked);
       if ($('#xV').checked) hojas.Viajes = hojaViajes(d.viajes);
     } else {

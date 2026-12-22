@@ -25,7 +25,6 @@ const TIPOS = { I: 'Inicio jornada', L: 'Llegada a parada', S: 'Salida de parada
 const LETRA = Object.fromEntries(Object.entries(TIPOS).map(([k, v]) => [v, k]));
 const ESTADOS = { ruta: 'En ruta', parada: 'En parada', fin: 'Finalizado', sin: 'Sin iniciar' };
 
-const minutos = h => { const [a, b] = h.split(':'); return a * 60 + +b; };
 const duracion = m => `${Math.floor(m / 60)} h ${m % 60} min`;
 const pesos = v => '$ ' + Number(v).toLocaleString('es-CO');
 const contenedorBonito = c => `${c.slice(0, 4)} ${c.slice(4, 10)} ${c.slice(10)}`;
@@ -37,16 +36,26 @@ const sumarDias = (f, n) => { const d = aFecha(f); d.setDate(d.getDate() + n); r
 const fechaLarga = f => { const t = aFecha(f).toLocaleDateString('es-CO', { weekday: 'long', day: 'numeric', month: 'long' }).replace(',', ''); return t[0].toUpperCase() + t.slice(1); };
 const fechaCorta = (f, hoy) => f === hoy ? 'Hoy' : f === sumarDias(hoy, -1) ? 'Ayer' : aFecha(f).toLocaleDateString('es-CO', { day: 'numeric', month: 'short' });
 
-// Resume los registros de un día de un conductor.
+// Minuto absoluto de un registro { fecha, hora }: permite cruzar la medianoche.
+const minutoDe = r => Date.parse(`${r.fecha}T${r.hora}:00Z`) / 60000;
+const cuando = (r, hoy) => r.fecha === hoy ? r.hora : `${fechaCorta(r.fecha, hoy).toLowerCase()} ${r.hora}`;
+
+// Resume los turnos actuales de un conductor. "ahora" es { fecha, hora }.
+// m suma lo trabajado; largo va del primer registro al último (o a ahora).
 function resumirJornada(registros, ahora) {
-  const e = registros.slice().sort((a, b) => a.hora.localeCompare(b.hora)).map(r => ({ ...r, t: LETRA[r.tipo] }));
+  const e = registros.slice().sort((a, b) => minutoDe(a) - minutoDe(b)).map(r => ({ ...r, t: LETRA[r.tipo] }));
   const u = e.at(-1);
   const s = !u ? 'sin' : u.t === 'F' ? 'fin' : u.t === 'L' ? 'parada' : 'ruta';
-  const m = u ? Math.max(0, minutos(s === 'fin' ? u.hora : ahora) - minutos(e[0].hora)) : 0;
-  return { e, s, m };
+  const final = u && minutoDe(s === 'fin' ? u : ahora);
+  let m = 0;
+  for (const t of new Set(e.map(r => r.turno))) {
+    const suyos = e.filter(r => r.turno === t);
+    m += Math.max(0, (suyos.at(-1) === u ? final : minutoDe(suyos.at(-1))) - minutoDe(suyos[0]));
+  }
+  return { e, s, m, largo: u ? Math.max(0, final - minutoDe(e[0])) : 0 };
 }
 
-const pasos = e => e.map(r => `<li class="${r.t}"><b class="num">${esc(r.hora)}</b> ${esc(r.tipo)}<p>${esc(r.lugar)}</p>${r.lat === '' ? '<p class="falta">Sin ubicación GPS</p>' : ''}</li>`).join('');
+const pasos = (e, hoy) => e.map(r => `<li class="${r.t}"><b class="num">${esc(cuando(r, hoy))}</b> ${esc(r.tipo)}<p>${esc(r.lugar)}</p>${r.lat === '' ? '<p class="falta">Sin ubicación GPS</p>' : ''}</li>`).join('');
 
 // Error con mensaje ya listo para mostrarle a la persona.
 class ErrorRutix extends Error {

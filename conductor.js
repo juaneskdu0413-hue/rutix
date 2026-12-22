@@ -62,23 +62,23 @@ const Conductor = (() => {
       if (yo !== quien) return;
       dia = d;
       // Propone el paso que sigue según el último registro.
-      const u = resumirJornada(d.registros, d.hora).e.at(-1);
+      const u = resumirJornada(d.registros, d).e.at(-1);
       if (!tipo) tipo = TIPOS[{ I: 'L', L: 'S', S: 'L', F: 'I' }[u?.t] || 'I'];
       pintarTipos(); pintarDia();
     } catch (e) { if (yo === quien) { $('#cEstado').textContent = 'Sin conexión'; if (e.datos?.codigoInvalido) { yo = null; cargarEquipo(); } } }
   }
   function pintarDia() {
-    const j = dia ? resumirJornada(dia.registros, dia.hora) : { e: [], s: 'sin', m: 0 };
-    $('#cInicio').textContent = !dia ? 'Cargando tu día' : j.e.length ? `Inicio ${j.e[0].hora}` : 'Aún no has iniciado';
+    const j = dia ? resumirJornada(dia.registros, dia) : { e: [], s: 'sin', m: 0, largo: 0 };
+    $('#cInicio').textContent = !dia ? 'Cargando tu día' : j.e.length ? `Inicio ${cuando(j.e[0], dia.fecha)}` : 'Aún no has iniciado';
     $('#cEstado').textContent = j.e.length ? `${ESTADOS[j.s]}, ${duracion(j.m)}` : '';
     // La barra representa 12 horas y se estira si la jornada es más larga.
-    const total = Math.max(720, j.m * 1.1), x = h => (minutos(h) - minutos(j.e[0].hora)) / total * 100, ancho = Math.max(2, j.m / total * 100);
+    const total = Math.max(720, j.largo * 1.1), x = e => (minutoDe(e) - minutoDe(j.e[0])) / total * 100, ancho = Math.max(2, j.largo / total * 100);
     $('#cMini').style.setProperty('--w', (j.e.length ? ancho : 0) + '%');
-    $('#cMini').innerHTML = j.e.map(e => `<i style="left:${x(e.hora)}%"></i>`).join('') + '<svg style="--h:#1D4ED8;--p:#fff" aria-hidden="true"><use href="#pin"/></svg>';
-    $('#miDia').innerHTML = j.e.length ? pasos(j.e) : '<p class="sub">Aquí verás lo que registres hoy desde este celular.</p>';
+    $('#cMini').innerHTML = j.e.map(e => `<i style="left:${x(e)}%"></i>`).join('') + '<svg style="--h:#1D4ED8;--p:#fff" aria-hidden="true"><use href="#pin"/></svg>';
+    $('#miDia').innerHTML = j.e.length ? pasos(j.e, dia.fecha) : '<p class="sub">Aquí verás lo que registres hoy desde este celular.</p>';
     $('#misViajes').innerHTML = (dia?.viajes || []).slice().reverse().map(v => {
       const x = v.anulado === 'SI', f = v.estado === 'Facturado';
-      return `<div style="padding:12px 0;border-bottom:1px solid var(--linea)"><div class="fila" style="justify-content:space-between"><div><b class="num ${x ? 'anulado' : ''}">${esc(contenedorBonito(v.contenedor))}</b><div class="sub">${esc(v.hora)}, ${esc(v.cliente)}</div></div><b class="num ${x ? 'anulado' : ''}">${pesos(v.valor)}</b></div>${x ? '<span class="est sin">Anulado</span>' : f ? '<span class="est">Facturado</span>' : `<button class="liga" data-corregir="${esc(v.id)}">Corregir</button> <button class="liga" data-anular="${esc(v.id)}">Anular</button>`}</div>`;
+      return `<div style="padding:12px 0;border-bottom:1px solid var(--linea)"><div class="fila" style="justify-content:space-between"><div><b class="num ${x ? 'anulado' : ''}">${esc(contenedorBonito(v.contenedor))}</b><div class="sub">${esc(cuando(v, dia.fecha))}, ${esc(v.cliente)}</div></div><b class="num ${x ? 'anulado' : ''}">${pesos(v.valor)}</b></div>${x ? '<span class="est sin">Anulado</span>' : f ? '<span class="est">Facturado</span>' : `<button class="liga" data-corregir="${esc(v.id)}">Corregir</button> <button class="liga" data-anular="${esc(v.id)}">Anular</button>`}</div>`;
     }).join('') || '<p class="sub">Todavía no has registrado viajes hoy.</p>';
   }
 
@@ -159,7 +159,7 @@ const Conductor = (() => {
       catch (e) {
         const d = e.datos?.duplicado;
         if (!d) throw e;
-        if (!await ventana({ titulo: 'Contenedor ya registrado hoy', texto: `${d.conductor} lo registró a las ${d.hora}.`, ok: 'Guardar de todas formas' })) return;
+        if (!await ventana({ titulo: 'Contenedor ya registrado', texto: `${d.conductor} lo registró a las ${d.hora}.`, ok: 'Guardar de todas formas' })) return;
         await enviar({ confirmarDuplicado: true });
       }
       avisa(editando ? 'Viaje corregido' : 'Viaje guardado');
