@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#1D4ED8">
+<title>Rutix</title>
+<link rel="icon" href="icono.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:wght@500;600&family=Figtree:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="estilos.css">
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="simbolo" viewBox="268 264 260 228">
+    <g fill="none" stroke-width="23">
+      <path class="c2" d="M340 337.500A44.500 44.500 0 0 1 384 382V434A44.700 44.700 0 0 0 473.400 434V390" stroke="var(--c2,#3B82F6)"/>
+      <path d="M294.500 465V382A44.700 44.700 0 0 1 339 337.500C356 337.500 367 346 372 360" stroke="var(--c1,#1D4ED8)"/>
+    </g>
+    <circle cx="294.500" cy="465" r="25" fill="var(--c1,#1D4ED8)"/>
+    <path fill="var(--c1,#1D4ED8)" fill-rule="evenodd" d="M473 407C452 376 420.500 352 420.500 318.500a52.500 52.500 0 0 1 105 0C525.500 352 494 376 473 407ZM473 294.500a24 24 0 1 0 0 48 24 24 0 0 0 0-48Z"/>
+  </symbol>
+  <symbol id="pin" viewBox="0 0 30 40"><path fill="var(--p,#1D4ED8)" d="M15 39C9 30 1 24 1 15a14 14 0 0 1 28 0c0 9-8 15-14 24Z"/><circle cx="15" cy="15" r="6" fill="var(--h,#fff)"/></symbol>
+</svg>
+<noscript>Rutix necesita JavaScript para funcionar.</noscript>
+<main>
+<div class="acceso" data-pantalla="acceso" hidden>
+  <div class="arte"><svg viewBox="-70 -80 870 860" preserveAspectRatio="xMidYMin meet" aria-hidden="true">
+      <g fill="none" stroke-width="74"><path d="M330 250V430a125 125 0 0 0 250 0V300" stroke="#3B82F6"/><path d="M80 560V250a125 125 0 0 1 250 0" stroke="#fff"/></g>
+      <circle cx="80" cy="560" r="74" fill="#fff"/>
+      <path fill="#fff" fill-rule="evenodd" d="M580 372C520 290 440 222 440 130a140 140 0 0 1 280 0C720 222 640 290 580 372ZM580 66a64 64 0 1 0 0 128 64 64 0 0 0 0-128Z"/></svg><p>Cada jornada, de la salida al destino.</p></div>
+  <form id="fAcceso">
+    <svg class="marca" viewBox="0 0 810 230" role="img" aria-label="Rutix"><use href="#simbolo" width="260" height="228"/><text x="305" y="194" font-family="Poppins,Segoe UI,sans-serif" font-weight="600" font-size="205" letter-spacing="-3" fill="#1E3A8A">Rutix</text></svg>
+    <div><h1>Entrar a coordinación</h1><p class="sub" style="margin-top:6px">Si eres conductor, abre el enlace que te envió tu empresa.</p></div>
+    <div><label for="usuario">Usuario</label><input class="campo" id="usuario" autocomplete="username" autocapitalize="none" spellcheck="false" required></div>
+    <div><label for="clave">Clave</label><input class="campo" id="clave" type="password" autocomplete="current-password" required></div>
+    <p class="error" id="eAcceso" role="alert" hidden></p>
+    <button class="btn pri lleno">Entrar</button>
+  </form>
+</div>
+
+<div class="app" data-pantalla="coordinacion" hidden>
+  <aside class="lado">
+    <svg class="marca" viewBox="0 0 810 230" role="img" aria-label="Rutix" style="--c1:#fff;--c2:#7FB0FF"><use href="#simbolo" width="260" height="228"/><text x="305" y="194" font-family="Poppins,Segoe UI,sans-serif" font-weight="600" font-size="205" letter-spacing="-3" fill="#fff">Rutix</text></svg>
+    <nav id="menu" aria-label="Secciones"></nav>
+    <div class="yo"><b id="nEmpresa"></b><button type="button" id="salir">Salir</button></div>
+  </aside>
+  <div class="zona">
+    <p class="error" id="eDatos" role="alert" hidden style="margin-bottom:16px"></p>
+    <section data-vista="hoy" hidden>
+      <div class="cab"><div><h1>Operación de hoy</h1><p class="sub" id="corte">Cargando los datos de hoy</p></div>
+        <div class="fila"><button class="btn" id="actualizar"><svg class="i"><use href="#i-act"/></svg>Actualizar</button><button class="btn pri" data-v="informes">Compartir resumen</button></div></div>
+      <div id="hoyCuerpo" hidden>
+        <div class="filtros" id="filtros"></div>
+        <div class="hoy"><div class="tablero" id="tablero"></div><aside class="ficha" id="ficha"></aside></div>
+        <div class="aviso" id="aviso"><h2>Requiere atención</h2><ul id="avisos"></ul></div>
+      </div>
+      <div class="vacio" id="hoyVacio" hidden><h2>Todavía no hay conductores</h2><p class="sub">Agrega el primero y envíale el enlace. Su jornada aparecerá aquí apenas registre el inicio.</p><button class="btn pri" data-v="conductores">Ir a Equipo</button></div>
+    </section>
+
+    <section data-vista="viajes" hidden>
+      <div class="cab"><div><h1>Viajes</h1><p class="sub">Contenedores movidos y su facturación</p></div><button class="btn" data-excel="viajes"><svg class="i"><use href="#i-baja"/></svg>Descargar Excel</button></div>
+      <div class="herr"><div class="seg" id="perViajes"><button type="button" data-s="hoy" aria-pressed="true">Hoy</button><button type="button" data-s="ayer" aria-pressed="false">Ayer</button><button type="button" data-s="7" aria-pressed="false">7 días</button><button type="button" data-s="30" aria-pressed="false">30 días</button></div></div>
+      <div class="cifras" id="cifras"></div>
+      <div class="herr"><input class="campo" id="buscaViaje" type="search" placeholder="Contenedor, conductor, cliente o factura" aria-label="Buscar viaje"><div class="seg" id="segViajes"><button type="button" data-s="" aria-pressed="true">Todos</button><button type="button" data-s="Pendiente" aria-pressed="false">Por facturar</button><button type="button" data-s="Facturado" aria-pressed="false">Facturados</button></div></div>
+      <table><thead><tr><th>Contenedor</th><th>Fecha</th><th>Conductor</th><th>Cliente</th><th class="d">Valor</th><th>Estado</th><th></th></tr></thead><tbody id="tViajes"></tbody></table>
+    </section>
+
+    <section data-vista="historial" hidden>
+      <div class="cab"><div><h1>Historial</h1><p class="sub" id="hCuenta"></p></div><button class="btn" data-excel="historial"><svg class="i"><use href="#i-baja"/></svg>Descargar Excel</button></div>
+      <div class="herr"><div class="seg" id="perHist"><button type="button" data-s="hoy" aria-pressed="true">Hoy</button><button type="button" data-s="ayer" aria-pressed="false">Ayer</button><button type="button" data-s="7" aria-pressed="false">7 días</button><button type="button" data-s="30" aria-pressed="false">30 días</button></div>
+        <select class="campo" id="hTipo" aria-label="Tipo de registro"></select><select class="campo" id="hQuien" aria-label="Conductor"></select></div>
+      <table><thead><tr><th>Conductor</th><th>Fecha</th><th>Registro</th><th>Placa</th><th>Lugar</th><th>Ubicación</th></tr></thead><tbody id="tHist"></tbody></table>
+    </section>
+
+    <section data-vista="conductores" hidden>
+      <div class="cab"><div><h1>Equipo</h1><p class="sub">Conductores y vehículo asignado</p></div><button class="btn pri" id="nuevoCond">Agregar conductor</button></div>
+      <div class="enlace"><div><b>Enlace para tus conductores</b><p>Con él registran su jornada sin clave. Compártelo solo con tu equipo.</p></div><button class="btn" id="copiaEnlace">Copiar enlace</button></div>
+      <table><thead><tr><th>Conductor</th><th>Vehículo</th><th>Estado hoy</th><th>Tiempo de jornada</th><th>Viajes hoy</th><th></th></tr></thead><tbody id="tCond"></tbody></table>
+    </section>
+
+    <section data-vista="informes" hidden>
+      <div class="cab"><div><h1>Informes</h1><p class="sub">Descarga los datos o comparte el resumen del día</p></div></div>
+      <div class="informe">
+        <section><h2>Informe en Excel</h2>
+          <div><span class="rot">Período</span><div class="seg" id="perInf"><button type="button" data-s="hoy" aria-pressed="true">Hoy</button><button type="button" data-s="7" aria-pressed="false">7 días</button><button type="button" data-s="mes" aria-pressed="false">Este mes</button></div></div>
+          <div class="marcas"><span class="rot">Incluir</span><label><input type="checkbox" id="xJ" checked>Jornadas y paradas</label><label><input type="checkbox" id="xV" checked>Viajes y facturación</label><label><input type="checkbox" id="xU">Ubicaciones GPS</label></div>
+          <button class="btn pri" data-excel="informe">Descargar Excel</button>
+        </section>
+        <section><h2>Resumen para WhatsApp</h2><pre id="wa"></pre><button class="btn" id="copiar">Copiar mensaje</button></section>
+      </div>
+    </section>
+  </div>
+</div>
+
+<div class="cel" data-pantalla="conductor" hidden>
+  <div id="cElegir" class="grupo" hidden>
+    <div class="portada"><svg class="marca" viewBox="0 0 810 230" role="img" aria-label="Rutix"><use href="#simbolo" width="260" height="228"/><text x="305" y="194" font-family="Poppins,Segoe UI,sans-serif" font-weight="600" font-size="205" letter-spacing="-3" fill="#1E3A8A">Rutix</text></svg><h2 id="cEmpresa"></h2><p class="sub" id="cGuia">Cargando tu equipo</p><button class="btn" id="cReintentar" hidden>Reintentar</button></div>
+    <div class="cuerpo"><div class="elige" id="elige"></div></div>
+  </div>
+  <div id="cDentro" class="grupo" hidden>
+    <div class="tope"><div class="fila"><strong id="cNombre"></strong><span class="placa" id="cPlaca"></span></div>
+      <div class="mini" id="cMini"></div><div class="horas num"><span id="cInicio"></span><span id="cEstado"></span></div></div>
+    <form class="cuerpo" id="fJornada" data-c="jornada">
+      <div><span class="rot">¿Qué vas a registrar?</span><div class="tipos" id="tipos"></div></div>
+      <div class="gps"><svg class="i"><use href="#i-pin"/></svg><div role="status"><b id="gTit"></b><span id="gTxt"></span></div><button type="button" class="btn chico" id="gBtn">Capturar</button></div>
+      <div><label for="lugar">Lugar o nota</label><textarea class="campo" id="lugar" maxlength="300" placeholder="Ej: Contecar, puerta 2"></textarea></div>
+      <p class="error" id="eJornada" role="alert" hidden></p>
+      <button class="btn pri lleno" id="confirma">Confirmar registro</button>
+    </form>
+    <div class="cuerpo" data-c="viajes">
+      <form id="fViaje" style="display:grid;gap:20px">
+        <h2 id="vTitulo">Nuevo viaje</h2>
+        <div><label for="cont">Número de contenedor</label><input class="campo num" id="cont" placeholder="4 letras y 7 números" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="14" style="text-transform:uppercase"></div>
+        <div><span class="rot">Cliente</span><div class="seg" id="segCli"></div><input class="campo" id="otro" maxlength="80" placeholder="Nombre del cliente" aria-label="Nombre del cliente" autocomplete="off" style="margin-top:10px"></div>
+        <div><label for="valor">Valor del viaje</label><input class="campo num" id="valor" inputmode="numeric" placeholder="$ 0" autocomplete="off"></div>
+        <p class="error" id="eViaje" role="alert" hidden></p>
+        <button class="btn pri lleno" id="guardaViaje">Guardar viaje</button>
+        <button type="button" class="btn lleno" id="cancelaViaje" hidden>Cancelar cambios</button>
+      </form>
+      <div><h2 style="margin-bottom:6px">Mis viajes de hoy</h2><div id="misViajes"></div></div>
+    </div>
+    <div class="cuerpo" data-c="midia"><h2>Mi día</h2><ol class="pasos" id="miDia"></ol><div><button class="liga" id="cambiarCond">No soy <span id="cNo"></span>, cambiar conductor</button></div></div>
+    <nav class="pie" id="cPie" aria-label="Secciones"></nav>
+  </div>
+</div>
+</main>
+<dialog id="dlg"></dialog>
+<div class="toast" id="toast" role="status" hidden></div>
+<script src="config.js"></script>
+<script src="comun.js"></script>
+<script src="coordinacion.js"></script>
+<script src="conductor.js"></script>
+<script src="inicio.js"></script>
+</body>
+</html>
